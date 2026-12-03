@@ -8,3 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Hide advent input
+input.txt

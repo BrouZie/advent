@@ -1,68 +1,14 @@
+#ifdef _WIN32
+#include "../src/platform/win.h"
+#else
+#include "../src/platform/linux.h"
+#endif
+
+#include "../src/lib/StringView.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-static char* Input1 = "#...#"
-                      "....."
-                      "....."
-                      "....."
-                      "#...#";
-
-static char* Input2 = ".#..."
-                      "....#"
-                      "....."
-                      "#...."
-                      "...#.";
-
-static char* Input3 = "..#.."
-                      "....."
-                      "#...#"
-                      "....."
-                      "..#..";
-
-static char* Input4 = "....#.."
-                      "......."
-                      "#......"
-                      "......."
-                      "......#"
-                      "......."
-                      "..#....";
-
-// contains 6
-static char* Input5 = "#..#..#"
-                      "......."
-                      "......."
-                      "#..#..#"
-                      "......."
-                      "......."
-                      "#..#..#";
-
-// contains 6
-static char* Input6 = "..#...."
-                      "....#.."
-                      ".#....#"
-                      "...#..."
-                      "#....#."
-                      "..#...."
-                      "....#..";
-
-// contains 5
-static char* Input7 = "#.###"
-                      ".##.#"
-                      "##.##"
-                      ".#.#."
-                      ".##.#";
-
-// contains 196
-static char* Input8 = "#######"
-                      "#######"
-                      "#######"
-                      "#######"
-                      "#######"
-                      "#######"
-                      "#######";
-
 typedef struct
-
 {
     size_t row;
     size_t col;
@@ -83,22 +29,43 @@ typedef enum
 } PieceType;
 
 GridMap gmap_create(const char* data, size_t rows, size_t cols);
-PieceType piece_type_at(const GridMap* map, int row, int col);
+PieceType piece_type_at(const GridMap* map, size_t row, size_t col);
 const char* piece_to_str(PieceType type);
 
-int is_square(GridMap* map, Pos top_l, Pos top_r, Pos bot_l, Pos bot_r);
-int squares_in_gmap_naive(GridMap* map);
+int is_square(GridMap* map, Pos p1, Pos p2, Pos p3, Pos p4);
 int squares_in_gmap(GridMap* map);
+
+static char Input[1024 * 1024];
 
 int main(void)
 {
-    // size_t rows = 141;
-    // size_t cols = 141;
-    GridMap map = gmap_create(Input5, 7, 7);
+    char* buf_tmp = (char*)malloc(1024*1024);
+    StringView lines = read_advent_input("input.txt", buf_tmp, 1024*1024);
 
+    // cols and rows are the same length
+    StringView tmp_sv = lines;
+    size_t cols = sv_split_by_delim(&tmp_sv, '\n').len;
+#ifdef _WIN32
+    --cols; // Windows has '\r'
+            // TODO: Add something broader/more comprehensive then current sv funcs
+            // - so that we don't have to to this shit.
+#endif
+    size_t rows = cols;
+
+    char* p_tmp = Input;
+    while (lines.len > 0)
+    {
+        StringView tmp = sv_split_by_delim(&lines, '\n');
+        StringView line = sv_split_by_delim(&tmp, '\r');
+
+        memcpy(p_tmp, line.data, line.len);
+        p_tmp += line.len;
+    }
+    free(buf_tmp);
+
+    GridMap map = gmap_create(Input, rows, cols);
     int squares = squares_in_gmap(&map);
-    printf("Amount of squares: %d\n", squares);
-
+    printf("Squares in the input: %d\n", squares);
 
     return 0;
 }
@@ -118,9 +85,9 @@ const char* piece_to_str(PieceType type)
     }
 }
 
-PieceType piece_type_at(const GridMap* map, int row, int col)
+PieceType piece_type_at(const GridMap* map, size_t row, size_t col)
 {
-    if ((row < 0 || (size_t)row > map->rows) || (col < 0 || (size_t)col > map->cols))
+    if ((row >= map->rows) || ((size_t)col >= map->cols))
     {
         return UNKNOWN;
     }
@@ -139,56 +106,6 @@ int is_square(GridMap* map, Pos p1, Pos p2, Pos p3, Pos p4)
            piece_type_at(map, p3.row, p3.col) == HASH && piece_type_at(map, p4.row, p4.col) == HASH;
 }
 
-// Should be 6
-// #..#..#
-// .......
-// .......
-// #..#..#
-// .......
-// .......
-// #..#..#
-
-// Should be 1
-// ..#..
-// .....
-// #...#
-// .....
-// ..#..
-
-// Should be 1
-// ....#..                  width, height = 7
-// .......                  width + height = 14
-// #......
-// .......
-// ......#
-// .......
-// ..#....
-
-// Should be 1?
-// ....#..
-// .......
-// #......
-// .......
-// ......#
-// .......
-// ..#....
-
-// 0     1     2     3     4
-// ..#.. ..... #...# ..... ..#..
-
-// top_l = (0, 2)
-// top_r = (2, 0)
-// bot_l = (2, 4)
-// bot_r = (4, 2)
-
-// 0       1       2       3       4       5       6
-// ....#.. ....... #...... ....... ......# ....... ..#....
-
-// top_l = (0, 4)
-// top_r = (2, 0)
-// bot_l = (4, 6)
-// bot_r = (6, 2)
-
 int squares_in_gmap(GridMap* map)
 {
     int squares = 0;
@@ -198,49 +115,29 @@ int squares_in_gmap(GridMap* map)
         {
             if (piece_type_at(map, row, col) == HASH)
             {
-                int pos_shifter = 1;
-                while ((col + pos_shifter) < map->cols)
+                for (size_t row_shift = 0; row_shift < map->rows - row; ++row_shift)
                 {
-                    // candidate_positions() ->
-                    Pos top_l = { row, col };
-                    Pos top_r = { row, col + pos_shifter };
-                    Pos bot_l = { row + pos_shifter, col };
-                    Pos bot_r = { row + pos_shifter, col + pos_shifter };
-                    if (is_square(map, top_l, top_r, bot_l, bot_r))
+                    for (size_t col_shift = 1; col_shift < map->cols - col; ++col_shift)
                     {
-                        printf("Square at Pos: (%zu, %zu)\n", top_l.row, top_l.col);
-                        ++squares;
-                    }
-                    ++pos_shifter;
-                }
-            }
-        }
-    }
-    return squares;
-}
+                        if (piece_type_at(map, row + row_shift, col + col_shift) != HASH)
+                        {
+                            continue;
+                        }
+                        Pos p1 = { row, col }; // base position
+                        Pos p2 = { row + row_shift, col + col_shift };
+                        Pos p3 = { p1.row + col_shift, p1.col - row_shift };
+                        Pos p4 = { p2.row + col_shift, p2.col - row_shift };
 
-int squares_in_gmap_naive(GridMap* map)
-{
-    int squares = 0;
-    for (size_t row = 0; row < map->rows; ++row)
-    {
-        for (size_t col = 0; col < map->cols; ++col)
-        {
-            if (piece_type_at(map, row, col) == HASH)
-            {
-                int pos_shifter = 1;
-                while ((col + pos_shifter) < map->cols)
-                {
-                    Pos top_l = { row, col };
-                    Pos top_r = { row, col + pos_shifter };
-                    Pos bot_l = { row + pos_shifter, col };
-                    Pos bot_r = { row + pos_shifter, col + pos_shifter };
-                    if (is_square(map, top_l, top_r, bot_l, bot_r))
-                    {
-                        printf("Square at Pos: (%zu, %zu)\n", top_l.row, top_l.col);
-                        ++squares;
+                        if (!(p3.row < map->rows && p3.col < map->cols && p4.row < map->rows && p4.col < map->cols))
+                        {
+                            continue;
+                        }
+
+                        if (is_square(map, p1, p2, p3, p4))
+                        {
+                            ++squares;
+                        }
                     }
-                    ++pos_shifter;
                 }
             }
         }

@@ -7,7 +7,7 @@
 #include "../src/lib/StringView.h"
 #include <stdio.h>
 
-char Buf[4096];
+char Buf[4096*1024];
 
 char Input[] = "rgbrgbrgbr\n"
                "?rv\n"
@@ -18,7 +18,7 @@ char Input[] = "rgbrgbrgbr\n"
 
 typedef struct
 {
-    StringView items[256];
+    StringView items[4096];
     size_t count;
 } ArrSv;
 
@@ -26,9 +26,9 @@ const char* get_barcode_instruction(StringView sv);
 
 int main(void)
 {
-    // StringView sv = read_advent_input("input.txt", Buf, sizeof(Buf));
+    StringView sv = read_advent_input("input.txt", Buf, sizeof(Buf));
 
-    StringView sv = sv_create(Input);
+    // StringView sv = sv_create(Input);
     ArrSv lines;
 
     size_t i = 0;

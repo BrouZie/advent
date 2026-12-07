@@ -1,8 +1,12 @@
 #ifdef _WIN32
-#include "../platform/win.h"
+#include "../src/platform/win.h"
 #else
 #include "../platform/linux.h"
 #endif
+
+#include "../src/lib/StringView.h"
+
+#include <stdlib.h>
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -23,15 +27,34 @@ Arr_Unique make_unique(int* arr, size_t len);
 
 int main(int argc, char** argv)
 {
-    // TODO(sok): Fix file I/O
+    // NOT SURE WHY, BUT THIS IS INCORRECT - BUUUUUU!
+    // I GET DIFFERENT LISTS RANDOMLY IT SEEMS
     if (argc < 2)
     {
         fprintf(stderr, "usage: %s <input.txt>\n", argv[0]);
         return 1;
     }
-    // read_input_str(argv[1], (char*)Input, sizeof(Input));
 
-    Arr_Unique unique = make_unique(Input, sizeof(Input) / sizeof(Input[0]));
+    char* buf_tmp = (char*)malloc(1024*1024);
+
+    StringView sv = read_advent_input(argv[1], buf_tmp, 1024*1024);
+
+    int i = 0;
+    while (sv.len > 0)
+    {
+        StringView tmp = sv_split_by_delim(&sv, '\n');
+        StringView line = sv_split_by_delim(&tmp, '\r');
+
+        char* cstr = sv_to_cstr(line);
+        int sample = atoi(cstr);
+        free(cstr);
+
+        Input[i++] = sample;
+    }
+
+    free(buf_tmp);
+
+    Arr_Unique unique = make_unique(Input, i);
 
     printf("\nValues:\n");
     for (size_t i = 0; i < unique.len; ++i)

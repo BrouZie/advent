@@ -1,7 +1,7 @@
 #ifdef _WIN32
-#include "../platform/win.h"
+#include "../src/platform/win.h"
 #else
-#include "../platform/linux.h"
+#include "../src/platform/linux.h"
 #endif
 #include <stdio.h>
 #include <string.h>
@@ -23,18 +23,20 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    int n = read_input_str(argv[1], InstrSet, sizeof(InstrSet));
-    if (n == -1)
-    {
-        printf("Reading failed\n");
-    }
+    StringView sv = read_advent_input(argv[1], InstrSet, sizeof(InstrSet));
+
+    int chop_len = 1;
+#ifdef _WIN32
+    chop_len = 2; // yuck '\r'
+#endif
+    sv_chop_right(&sv, chop_len);
 
     printf("Part 1:\n");
-    printf("Distance = %d\n", execute_robo_instuctions(InstrSet, 'r'));
+    printf("Distance = %d\n", execute_robo_instuctions(sv.data, 'r'));
 
     printf("\nPart 2:\n");
     optimize_instr_set(InstrSet);
-    printf("Distance = %d\n", execute_robo_instuctions(InstrSet, 'r'));
+    printf("Distance = %d\n", execute_robo_instuctions(sv.data, 'r'));
 
     return 0;
 }

@@ -11,3 +11,10 @@ wheels/
 
 # Hide advent input
 input.txt
+
+# Executables & binaries
+*.exe
+*.pdb
+*.rdi
+*.out
+*.o
